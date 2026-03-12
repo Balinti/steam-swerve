@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Steam Swerve - Free HTML5 Game</title>
+  <meta name="description" content="Play Steam Swerve - Tap to steer a steam-powered railcar along a twisting track where controls reverse unexpectedly.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0a0a14">
+  <link rel="canonical" href="https://balinti.github.io/steam-swerve/">
+  <!-- Open Graph -->
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Steam Swerve - Free HTML5 Game">
+  <meta property="og:description" content="Tap to steer a steam-powered railcar along a twisting track where controls reverse unexpectedly.">
+  <meta property="og:url" content="https://balinti.github.io/steam-swerve/">
+  <meta property="og:image" content="https://balinti.github.io/steam-swerve/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Steam Swerve - Free HTML5 Game">
+  <meta name="twitter:description" content="Tap to steer a steam-powered railcar along a twisting track where controls reverse unexpectedly.">
+  <meta name="twitter:image" content="https://balinti.github.io/steam-swerve/preview.png">
+  <!-- AdSense -->
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-4099346100621490" crossorigin="anonymous"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%;
+      background: #04040c;
+      display: flex; align-items: center; justify-content: center;
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      overflow: hidden; touch-action: none;
+    }
+    #container {
+      position: relative;
+      width: min(420px, 100vw);
+      height: min(750px, 100vh);
+      overflow: hidden;
+      border-radius: 0;
+    }
+    canvas {
+      position: absolute; top: 0; left: 0;
+      width: 100%; height: 100%;
+      display: block;
+    }
+    #ui {
+      position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      pointer-events: none;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    #hud {
+      width: 100%; padding: 14px 18px 0;
+      display: flex; justify-content: space-between; align-items: flex-start;
+    }
+    .score-block { text-align: center; }
+    .score-label { font-size: 10px; letter-spacing: 2px; text-transform: uppercase; color: #888; }
+    .score-val { font-size: 26px; font-weight: 700; color: #fff; line-height: 1; }
+    #polarity-badge {
+      display: none;
+      padding: 4px 10px; border-radius: 20px;
+      font-size: 12px; font-weight: 700; letter-spacing: 1.5px;
+      text-transform: uppercase;
+      border: 1.5px solid;
+    }
+    #polarity-badge.amber { color: #ffb830; border-color: #ffb830; background: rgba(255,184,48,0.12); }
+    #polarity-badge.cyan { color: #00e5ff; border-color: #00e5ff; background: rgba(0,229,255,0.12); }
+    #mute-btn {
+      position: absolute; top: 14px; right: 14px;
+      pointer-events: all; cursor: pointer;
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.15);
+      color: #aaa; font-size: 15px;
+      display: flex; align-items: center; justify-content: center;
+      z-index: 10;
+      transition: background 0.2s;
+    }
+    #mute-btn:hover { background: rgba(255,255,255,0.14); }
+
+    /* Overlay screens */
+    .screen {
+      position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+      display: flex; flex-direction: column;
+      align-items: center; justify-content: center;
+      gap: 10px;
+      pointer-events: all;
+    }
+    .screen.hidden { display: none; }
+    .game-title {
+      font-size: 42px; font-weight: 900; letter-spacing: -1px;
+      background: linear-gradient(135deg, #ffb830, #ff6030);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      text-shadow: none; margin-bottom: 4px;
+    }
+    .subtitle {
+      font-size: 13px; color: #888; letter-spacing: 1px;
+      text-transform: uppercase; margin-bottom: 24px;
+    }
+    .tap-prompt {
+      font-size: 18px; font-weight: 600; color: #fff;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%,100% { opacity: 0.5; transform: scale(1); }
+      50% { opacity: 1; transform: scale(1.04); }
+    }
+    .best-label {
+      font-size: 12px; color: #555; letter-spacing: 1.5px; text-transform: uppercase;
+    }
+    .best-val { font-size: 20px; color: #aaa; font-weight: 600; }
+    .go-score { font-size: 64px; font-weight: 900; color: #fff; line-height: 1; margin-bottom: 4px; }
+    .go-label { font-size: 12px; color: #888; letter-spacing: 2px; text-transform: uppercase; margin-bottom: 20px; }
+    .go-stats {
+      display: flex; gap: 28px; margin-bottom: 28px;
+    }
+    .stat-item { text-align: center; }
+    .stat-n { font-size: 22px; font-weight: 700; color: #ccc; }
+    .stat-l { font-size: 10px; color: #666; letter-spacing: 1.5px; text-transform: uppercase; margin-top: 2px; }
+
+    #challenge-banner {
+      position: absolute; top: 66px; left: 0; right: 0;
+      display: flex; align-items: center; justify-content: center;
+      background: rgba(0,229,255,0.1); border-top: 1px solid rgba(0,229,255,0.3); border-bottom: 1px solid rgba(0,229,255,0.3);
+      color: #00e5ff; font-size: 12px; letter-spacing: 1px;
+      padding: 6px 12px; z-index: 5;
+    }
+    #challenge-banner.hidden { display: none; }
+
+    .share-row {
+      display: flex; gap: 10px; pointer-events: all;
+    }
+    .btn {
+      padding: 10px 22px; border-radius: 8px; border: none; cursor: pointer;
+      font-size: 14px; font-weight: 700; letter-spacing: 0.5px;
+      transition: transform 0.12s, opacity 0.12s;
+    }
+    .btn:active { transform: scale(0.95); opacity: 0.85; }
+    .btn-primary { background: linear-gradient(135deg, #ffb830, #ff6030); color: #fff; }
+    .btn-secondary { background: rgba(255,255,255,0.1); color: #ccc; border: 1px solid rgba(255,255,255,0.2); }
+
+    /* SEO text - visually hidden but crawlable */
+    #seo-text {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0,0,0,0); white-space: nowrap; pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+<div id="container">
+  <canvas id="c"></canvas>
+  <div id="ui">
+    <div id="hud">
+      <div class="score-block">
+        <div class="score-label">Score</div>
+        <div class="score-val" id="hud-score">0</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+        <div id="polarity-badge">AMBER ×3</div>
+        <div style="font-size:11px;color:#555" id="hud-streak"></div>
+      </div>
+      <div class="score-block">
+        <div class="score-label">Best</div>
+        <div class="score-val" id="hud-best">0</div>
+      </div>
+    </div>
+
+    <div id="challenge-banner" class="hidden">⚡ Challenge: Beat <span id="challenge-goal">0</span></div>
+
+    <!-- Start Screen -->
+    <div class="screen" id="screen-start">
+      <div style="height:80px"></div>
+      <div class="game-title">STEAM SWERVE</div>
+      <div class="subtitle">Signal Switch</div>
+      <div style="height:8px"></div>
+      <div class="tap-prompt">TAP TO START</div>
+      <div style="height:18px"></div>
+      <div class="best-label">Best Score</div>
+      <div class="best-val" id="start-best">0</div>
+    </div>
+
+    <!-- Game Over Screen -->
+    <div class="screen hidden" id="screen-gameover">
+      <div class="go-score" id="go-score">0</div>
+      <div class="go-label">Score</div>
+      <div class="go-stats">
+        <div class="stat-item">
+          <div class="stat-n" id="go-best">0</div>
+          <div class="stat-l">Best</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-n" id="go-streak">0</div>
+          <div class="stat-l">Best Streak</div>
+        </div>
+      </div>
+      <div class="share-row">
+        <button class="btn btn-primary" id="btn-retry">▶ Retry</button>
+        <button class="btn btn-secondary" id="btn-share">Copy Link</button>
+      </div>
+    </div>
+
+    <button id="mute-btn" title="Toggle sound">🔊</button>
+  </div>
+</div>
+
+<div id="seo-text" aria-hidden="true">
+  <h1>Steam Swerve - Free HTML5 Game</h1>
+  <p>Steam Swerve is a free browser-based hyper-casual game. Tap to steer a steam-powered railcar along a twisting track. At Y-junctions you must flip the switch at the right moment. Watch out for signal polarity: Amber means normal controls, Cyan means inverted — doing nothing auto-switches! Collect valve pickups for bonus points, build streak multipliers, and challenge your friends with a seed link.</p>
+  <p>Play online, no download required. Works on mobile and desktop. High score saved locally.</p>
+</div>
+
+<script>
+(function(){
+'use strict';
+
+// ─── RNG ────────────────────────────────────────────────────────────────────
+function mkRng(seed) {
+  let s = seed >>> 0 || 1;
+  return function() {
+    s ^= s << 13; s ^= s >>> 17; s ^= s << 5;
+    return ((s >>> 0) / 4294967296);
+  };
+}
+
+// ─── URL / Challenge ─────────────────────────────────────────────────────────
+const params = new URLSearchParams(location.search);
+let challengeSeed = params.get('seed') ? parseInt(params.get('seed')) : 0;
+let challengeGoal = params.get('goal') ? parseInt(params.get('goal')) : 0;
+let sessionSeed = challengeSeed || (Math.random() * 0xffffffff | 0);
+
+// ─── localStorage ────────────────────────────────────────────────────────────
+let bestScore = parseInt(localStorage.getItem('ss_best') || '0');
+let muted = localStorage.getItem('ss_mute') === '1';
+
+// ─── Canvas / DPR ────────────────────────────────────────────────────────────
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let CW, CH, dpr;
+
+function resize() {
+  const cont = canvas.parentElement;
+  CW = cont.clientWidth;
+  CH = cont.clientHeight;
+  dpr = Math.min(window.devicePixelRatio || 1, 3);
+  canvas.width = CW * dpr;
+  canvas.height = CH * dpr;
+  canvas.style.width = CW + 'px';
+  canvas.style.height = CH + 'px';
+}
+
+window.addEventListener('resize', () => { resize(); });
+resize();
+
+// ─── Audio ───────────────────────────────────────────────────────────────────
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) {
+    try { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); } catch(e) {}
+  }
+  return audioCtx;
+}
+function beep(freq, dur, vol, type='square', detune=0) {
+  if (muted) return;
+  const ac = getAudio(); if (!ac) return;
+  const osc = ac.createOscillator();
+  const g = ac.createGain();
+  osc.connect(g); g.connect(ac.destination);
+  osc.type = type; osc.frequency.value = freq;
+  osc.detune.value = detune;
+  g.gain.setValueAtTime(vol, ac.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + dur);
+  osc.start(); osc.stop(ac.currentTime + dur);
+}
+function sfxSwitch() { beep(420, 0.08, 0.18, 'square'); }
+function sfxPerfect() { beep(660, 0.12, 0.2, 'sine'); setTimeout(()=>beep(880,0.1,0.15,'sine'),80); }
+function sfxValve() { beep(900, 0.15, 0.2, 'sine'); setTimeout(()=>beep(1100,0.1,0.15,'sine'),70); }
+function sfxCrash() {
+  beep(120, 0.25, 0.3, 'sawtooth');
+  setTimeout(()=>beep(80,0.3,0.25,'sawtooth'),60);
+}
+
+// ─── State ───────────────────────────────────────────────────────────────────
+const STATE = { START: 0, PLAYING: 1, GAMEOVER: 2 };
+let state = STATE.START;
+
+// ─── Game vars ───────────────────────────────────────────────────────────────
+let rng, t, score, streak, bestStreak;
+let shakeAmt, shakeDur;
+let baseHue;
+let tint; // {color, alpha}
+
+// Rails: two vertical rails, left/right
+// Cart position: lane 0=left, 1=right
+// Rail x positions:
+const RAIL_L_BASE = 0.32; // fraction of CW
+const RAIL_R_BASE = 0.68;
+
+let cartLane; // 0 or 1
+let cartY;    // always fixed near 60% down
+let cartBobT;
+
+// Junctions array: {y, decided, lane, switched, inWindow, hit}
+let junctions;
+// Gates: {y, polarity:'amber'|'cyan', runCount, shown}
+let gates;
+// Valves: {y, lane, collected}
+let valves;
+// Particles
+let particles;
+
+// Polarity state
+let curPolarity; // 'amber' | 'cyan'
+let polarityCount; // remaining junctions under this polarity
+
+// Track scroll offset (visual)
+let scrollY;
+
+// Junction timing
+let nextJunctionY; // world-y of next junction spawn
+let junctionSpacing;
+
+// Gate timing
+let nextGateY;
+let gateInterval;
+
+// World Y (increases as we move forward)
+let worldY;
+
+const CART_Y_FRAC = 0.62;
+const DECISION_HALF = 26; // px
+
+function railX(lane) {
+  return lane === 0 ? CW * RAIL_L_BASE : CW * RAIL_R_BASE;
+}
+
+function initGame() {
+  rng = mkRng(sessionSeed);
+  t = 0;
+  score = 0;
+  streak = 0;
+  bestStreak = 0;
+  shakeAmt = 0; shakeDur = 0;
+  baseHue = rng() * 360;
+  tint = { color: '#ffb830', alpha: 0 };
+
+  cartLane = 0;
+  cartY = CH * CART_Y_FRAC;
+  cartBobT = 0;
+
+  junctions = [];
+  gates = [];
+  valves = [];
+  particles = [];
+
+  curPolarity = 'amber';
+  polarityCount = 0;
+
+  scrollY = 0;
+  worldY = 0;
+
+  // spawn first junction well ahead
+  nextJunctionY = worldY - CH * 0.25;
+  nextGateY = worldY - CH * 0.15;
+}
+
+// ─── Speed formula ───────────────────────────────────────────────────────────
+function speed(t) {
+  return 260 + 6.5 * t + 90 * (1 - Math.exp(-t / 35));
+}
+function juncSpacing(t) {
+  const v = speed(t);
+  return Math.max(165, Math.min(520, 520 - 2.6 * v));
+}
+function gateInterval_f(t) {
+  return Math.max(3.5, Math.min(8, 8 - 0.06 * t));
+}
+function cyanChance(t) {
+  return Math.max(0, Math.min(0.55, (t - 20) / 40));
+}
+function valveChance(t) {
+  return Math.max(0.10, Math.min(0.22, 0.10 + 0.0015 * t));
+}
+
+// ─── Particle helpers ─────────────────────────────────────────────────────────
+function spawnSparks(x, y, n, hue) {
+  for (let i = 0; i < n; i++) {
+    const a = rng() * Math.PI * 2;
+    const spd = 60 + rng() * 160;
+    particles.push({
+      type: 'spark', x, y,
+      vx: Math.cos(a) * spd, vy: Math.sin(a) * spd,
+      life: 1, maxLife: 0.3 + rng() * 0.3,
+      hue: hue + rng() * 30 - 15, size: 2 + rng() * 3
+    });
+  }
+}
+function spawnSteam(x, y) {
+  particles.push({
+    type: 'steam', x, y,
+    vx: (rng() - 0.5) * 25,
+    vy: -(20 + rng() * 30),
+    life: 1, maxLife: 0.6 + rng() * 0.4,
+    size: 4 + rng() * 6, alpha: 0.35
+  });
+}
+function spawnRing(x, y, hue) {
+  particles.push({ type: 'ring', x, y, r: 0, maxR: 55, life: 1, maxLife: 0.5, hue });
+}
+function spawnGlitter(x, y) {
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    particles.push({
+      type: 'glitter', x, y,
+      vx: Math.cos(a) * (50 + rng() * 90),
+      vy: Math.sin(a) * (50 + rng() * 90),
+      life: 1, maxLife: 0.5 + rng() * 0.35,
+      hue: rng() * 360, size: 3 + rng() * 4
+    });
+  }
+}
+
+// ─── Polarity helpers ─────────────────────────────────────────────────────────
+function applyPolarity(badge) {
+  const pb = document.getElementById('polarity-badge');
+  pb.className = 'polarity-badge ' + curPolarity;
+  pb.style.display = polarityCount > 0 ? '' : 'none';
+  if (polarityCount > 0) {
+    pb.textContent = (curPolarity === 'amber' ? '⚡ AMBER' : '❄ CYAN') + ' ×' + polarityCount;
+    pb.className = curPolarity;
+    document.getElementById('polarity-badge').className = curPolarity;
+  }
+  // tint
+  tint.color = curPolarity === 'amber' ? '#ffb830' : '#00e5ff';
+  tint.alpha = polarityCount > 0 ? 0.04 : 0;
+}
+
+// ─── Junction decision logic ──────────────────────────────────────────────────
+// playerPressed = true means tap occurred at this junction
+function resolveJunction(junc, playerPressed) {
+  // Under amber: tap → switch lane; no tap → stay
+  // Under cyan: tap → stay on current; no tap → switch (auto-switch)
+  let switched;
+  if (curPolarity === 'amber') {
+    switched = playerPressed;
+  } else {
+    switched = !playerPressed; // inverted
+  }
+
+  const newLane = switched ? 1 - cartLane : cartLane;
+
+  // Check if the junction has a "correct" lane (could be either - survival game, no wrong lane until crash)
+  // The junction defines which lane the track continues safely
+  // junc.safeLane was set at spawn time
+  const survived = newLane === junc.safeLane;
+
+  junc.decided = true;
+  junc.switched = switched;
+  junc.playerLane = newLane;
+
+  return { survived, newLane };
+}
+
+// ─── Shake ────────────────────────────────────────────────────────────────────
+function addShake(amt, dur) {
+  if (amt > shakeAmt) { shakeAmt = amt; shakeDur = dur; }
+}
+
+// ─── Spawn systems ────────────────────────────────────────────────────────────
+function spawnJunction(worldYPos) {
+  // Safe lane is random (riskier = opposite of current cart lane)
+  const safeLane = rng() < 0.5 ? 0 : 1;
+  const riskLane = 1 - safeLane;
+  const hasValve = rng() < valveChance(t);
+
+  junctions.push({
+    worldY: worldYPos,
+    decided: false,
+    playerLane: cartLane,
+    safeLane,
+    riskLane,
+    switched: false,
+    survived: false,
+    perfect: false,
+    passed: false,
+    inWindow: false,
+    tapped: false
+  });
+
+  if (hasValve) {
+    valves.push({
+      worldY: worldYPos - 80, // slightly before junction
+      lane: riskLane, // on riskier lane
+      collected: false
+    });
+  }
+}
+
+function spawnGate(worldYPos) {
+  const pol = rng() < cyanChance(t) ? 'cyan' : 'amber';
+  const rc = Math.max(3, Math.min(7, 3 + Math.floor(t / 25)));
+  gates.push({ worldY: worldYPos, polarity: pol, runCount: rc, shown: false });
+}
+
+// ─── Update ───────────────────────────────────────────────────────────────────
+let lastTime = 0;
+let inputThisFrame = false;
+
+function worldToScreen(wy) {
+  // worldY increases as player moves forward
+  // cart stays at cartY = CH * CART_Y_FRAC
+  // elements at worldY < worldY_player are above (already passed)
+  // screenY = cartY + (worldY_player - wy) * ... no, track scrolls DOWN toward player
+  // player moves "up" the world, so objects ahead have smaller worldY
+  // screenY = cartY - (wy - worldY) ... player sees ahead below cartY?
+  // Let's define: player is at worldY. Objects spawn ahead with worldY < player.worldY
+  // As worldY increases, object screenY = cartY + (worldY - wy) * ... no
+  // Actually: track scrolls toward player FROM top. Player at fixed screenY.
+  // Objects spawn above (smaller screen y) and scroll down.
+  // worldY=player.worldY → screenY = cartY
+  // Objects at world distance D ahead: worldY_obj = worldY + D → screenY = cartY - D (above)
+  // Objects at world distance D behind: screenY = cartY + D (below, passed)
+  return cartY - (wy - worldY);
+}
+
+function update(dt) {
+  if (state !== STATE.PLAYING) return;
+
+  dt = Math.min(dt, 1/20); // clamp to 50ms max
+  t += dt;
+  cartBobT += dt;
+
+  const spd = speed(t);
+  worldY += spd * dt;
+  score += spd * dt * 0.05; // distance score
+  baseHue += dt * 12;
+
+  // Shake decay
+  if (shakeDur > 0) {
+    shakeDur -= dt;
+    if (shakeDur <= 0) { shakeAmt = 0; shakeDur = 0; }
+  }
+
+  // Steam particles behind cart
+  if (Math.random() < 0.35) {
+    const rx = railX(cartLane);
+    spawnSteam(rx + (Math.random()-0.5)*8, cartY + 20);
+  }
+
+  // Spawn gates
+  const gInterval = gateInterval_f(t) * juncSpacing(t) / spd * spd;
+  // Simpler: spawn gate every gateInterval_f(t) seconds worth of junctions
+  if (worldY > nextGateY) {
+    spawnGate(worldY + CH * 0.35);
+    nextGateY = worldY + gateInterval_f(t) * juncSpacing(t);
+  }
+
+  // Spawn junctions
+  const js = juncSpacing(t);
+  if (worldY > nextJunctionY) {
+    spawnJunction(worldY + CH * 0.45);
+    nextJunctionY = worldY + js;
+  }
+
+  // Process gates
+  for (let g of gates) {
+    const sy = worldToScreen(g.worldY);
+    if (!g.shown && sy < cartY + 60) {
+      // Gate reached player vicinity — apply polarity
+      g.shown = true;
+      curPolarity = g.polarity;
+      polarityCount = g.runCount;
+      applyPolarity();
+      tint.color = curPolarity === 'amber' ? '#ffb830' : '#00e5ff';
+      tint.alpha = 0.04;
+    }
+  }
+
+  // Process junctions
+  for (let junc of junctions) {
+    if (junc.passed) continue;
+    const sy = worldToScreen(junc.worldY);
+    const dist = sy - cartY; // positive = ahead (below cart visually = screen bottom)
+    // "ahead" means sy > cartY (not yet reached)
+    // decision window: |sy - cartY| < DECISION_HALF
+    const inWin = Math.abs(dist) < DECISION_HALF;
+    junc.inWindow = inWin;
+
+    if (!junc.decided && inWin && inputThisFrame) {
+      junc.tapped = true;
+    }
+
+    // Auto-decide when junction passes cartY (sy <= cartY means passed)
+    if (!junc.decided && sy <= cartY - DECISION_HALF) {
+      // Passed without tap decision: resolve with tapped=false
+      const { survived, newLane } = resolveJunction(junc, junc.tapped);
+      junc.survived = survived;
+
+      if (survived) {
+        cartLane = newLane;
+        streak++;
+        if (streak > bestStreak) bestStreak = streak;
+        const mult = 1 + Math.min(streak, 10) * 0.3;
+        score += 100 * mult;
+
+        // Perfect timing
+        const timingAcc = Math.abs(sy - cartY) / DECISION_HALF;
+        if (timingAcc < 0.3 && junc.tapped) {
+          junc.perfect = true;
+          sfxPerfect();
+          addShake(3, 0.12);
+          spawnRing(railX(cartLane), cartY, baseHue);
+          score += 50;
+        } else if (junc.tapped) {
+          sfxSwitch();
+          addShake(1.5, 0.08);
+        }
+
+        spawnSparks(railX(newLane), cartY, 8, baseHue);
+        polarityCount = Math.max(0, polarityCount - 1);
+        if (polarityCount === 0) {
+          tint.alpha = 0;
+          document.getElementById('polarity-badge').style.display = 'none';
+        } else {
+          applyPolarity();
+        }
+      } else {
+        // Crashed
+        junc.survived = false;
+        sfxCrash();
+        addShake(18, 0.5);
+        spawnSparks(railX(cartLane), cartY, 24, 10);
+        triggerGameOver();
+        return;
+      }
+      junc.passed = true;
+    }
+  }
+
+  // Process valves
+  for (let v of valves) {
+    if (v.collected) continue;
+    const sy = worldToScreen(v.worldY);
+    if (Math.abs(sy - cartY) < 28 && cartLane === v.lane) {
+      v.collected = true;
+      sfxValve();
+      spawnGlitter(railX(v.lane), sy);
+      addShake(2, 0.1);
+      const mult = 1 + Math.min(streak, 10) * 0.3;
+      score += 200 * mult;
+    }
+    // Mark missed (passed)
+    if (sy < cartY - 50) v.collected = true;
+  }
+
+  // Update particles
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt / p.maxLife;
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+
+    if (p.type === 'ring') {
+      p.r += (p.maxR / p.maxLife) * dt;
+    } else if (p.type !== 'ring') {
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      if (p.type === 'spark' || p.type === 'glitter') {
+        p.vy += 180 * dt; // gravity
+        p.vx *= 0.97;
+      }
+      if (p.type === 'steam') {
+        p.vx *= 0.98;
+        p.vy *= 0.97;
+        p.size *= 1.015;
+      }
+    }
+  }
+
+  inputThisFrame = false;
+
+  // Update HUD
+  document.getElementById('hud-score').textContent = Math.floor(score);
+  document.getElementById('hud-best').textContent = bestScore;
+  const streakEl = document.getElementById('hud-streak');
+  if (streak >= 2) {
+    streakEl.textContent = '×' + (1 + Math.min(streak, 10) * 0.3).toFixed(1) + ' streak';
+  } else {
+    streakEl.textContent = '';
+  }
+}
+
+// ─── Draw ─────────────────────────────────────────────────────────────────────
+function draw() {
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Shake offset
+  let sx = 0, sy2 = 0;
+  if (shakeAmt > 0) {
+    sx = (Math.random() - 0.5) * shakeAmt * 2;
+    sy2 = (Math.random() - 0.5) * shakeAmt * 2;
+    ctx.translate(sx, sy2);
+  }
+
+  // Background
+  const bg = ctx.createLinearGradient(0, 0, 0, CH);
+  bg.addColorStop(0, '#04040c');
+  bg.addColorStop(1, '#0a0818');
+  ctx.fillStyle = bg;
+  ctx.fillRect(-sx, -sy2, CW + Math.abs(sx)*2, CH + Math.abs(sy2)*2);
+
+  // Polarity tint
+  if (tint.alpha > 0) {
+    ctx.fillStyle = tint.color;
+    ctx.globalAlpha = tint.alpha;
+    ctx.fillRect(-sx, -sy2, CW, CH);
+    ctx.globalAlpha = 1;
+  }
+
+  if (state === STATE.PLAYING || state === STATE.GAMEOVER) {
+    drawTrack();
+    drawGates();
+    drawValves();
+    drawJunctionMarkers();
+    drawParticles();
+    drawCart();
+  }
+
+  ctx.restore();
+}
+
+function glowColor(hue, alpha) {
+  return `hsla(${hue % 360},90%,65%,${alpha})`;
+}
+
+function drawTrack() {
+  const lx = railX(0), rx = railX(1);
+  const streakBoost = Math.min(streak, 10) / 10;
+  const hue = baseHue % 360;
+  const glow = 2 + streakBoost * 4;
+
+  // Draw rail ties (sleepers)
+  ctx.strokeStyle = 'rgba(80,60,40,0.4)';
+  ctx.lineWidth = 2;
+  const tieSpacing = 36;
+  const tieOffset = (worldY % tieSpacing);
+  for (let ty = -tieOffset % tieSpacing; ty < CH + tieSpacing; ty += tieSpacing) {
+    ctx.beginPath();
+    ctx.moveTo(lx - 12, ty);
+    ctx.lineTo(rx + 12, ty);
+    ctx.stroke();
+  }
+
+  // Left rail
+  ctx.save();
+  ctx.shadowColor = glowColor(hue, 0.8);
+  ctx.shadowBlur = glow;
+  ctx.strokeStyle = glowColor(hue, 0.9);
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(lx, 0); ctx.lineTo(lx, CH); ctx.stroke();
+  ctx.restore();
+
+  // Right rail
+  ctx.save();
+  ctx.shadowColor = glowColor((hue + 40) % 360, 0.8);
+  ctx.shadowBlur = glow;
+  ctx.strokeStyle = glowColor((hue + 40) % 360, 0.9);
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(rx, 0); ctx.lineTo(rx, CH); ctx.stroke();
+  ctx.restore();
+}
+
+function drawGates() {
+  for (let g of gates) {
+    const sy = worldToScreen(g.worldY);
+    if (sy < -80 || sy > CH + 80) continue;
+    const col = g.polarity === 'amber' ? '#ffb830' : '#00e5ff';
+    const lx = railX(0), rx = railX(1);
+
+    ctx.save();
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 14;
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 3;
+
+    // Gate arch
+    ctx.beginPath();
+    ctx.moveTo(lx - 18, sy);
+    ctx.lineTo(lx - 18, sy - 44);
+    ctx.lineTo(rx + 18, sy - 44);
+    ctx.lineTo(rx + 18, sy);
+    ctx.stroke();
+
+    // Gate label
+    ctx.fillStyle = col;
+    ctx.globalAlpha = 0.95;
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(g.polarity.toUpperCase() + ' ×' + g.runCount, CW / 2, sy - 52);
+    ctx.globalAlpha = 1;
+    ctx.restore();
+  }
+}
+
+function drawValves() {
+  for (let v of valves) {
+    if (v.collected) continue;
+    const sy = worldToScreen(v.worldY);
+    if (sy < -30 || sy > CH + 30) continue;
+    const vx = railX(v.lane);
+    const bob = Math.sin(Date.now() * 0.004) * 3;
+
+    ctx.save();
+    ctx.shadowColor = '#ffe066';
+    ctx.shadowBlur = 16;
+    ctx.fillStyle = '#ffe066';
+    ctx.beginPath();
+    ctx.arc(vx, sy + bob, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#333';
+    ctx.font = 'bold 11px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('V', vx, sy + bob);
+    ctx.restore();
+  }
+}
+
+function drawJunctionMarkers() {
+  for (let junc of junctions) {
+    if (junc.passed) continue;
+    const sy = worldToScreen(junc.worldY);
+    if (sy < -60 || sy > CH + 60) continue;
+
+    const lx = railX(0), rx = railX(1);
+    const inWin = junc.inWindow;
+    const alpha = inWin ? 1 : Math.max(0.2, 1 - Math.abs(sy - cartY) / (CH * 0.3));
+
+    ctx.save();
+    ctx.globalAlpha = alpha;
+
+    // Junction Y shape
+    const mx = CW / 2;
+    ctx.strokeStyle = inWin ? '#fff' : '#aaa';
+    ctx.lineWidth = inWin ? 2.5 : 1.5;
+    ctx.shadowColor = inWin ? '#fff' : 'transparent';
+    ctx.shadowBlur = inWin ? 8 : 0;
+
+    // Left branch
+    ctx.beginPath();
+    ctx.moveTo(lx, sy);
+    ctx.lineTo(mx, sy + 28);
+    ctx.stroke();
+    // Right branch
+    ctx.beginPath();
+    ctx.moveTo(rx, sy);
+    ctx.lineTo(mx, sy + 28);
+    ctx.stroke();
+    // Stem
+    ctx.beginPath();
+    ctx.moveTo(mx, sy + 28);
+    ctx.lineTo(mx, sy + 60);
+    ctx.stroke();
+
+    // Decision window indicator
+    if (inWin) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(lx - 24, cartY - DECISION_HALF);
+      ctx.lineTo(rx + 24, cartY - DECISION_HALF);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(lx - 24, cartY + DECISION_HALF);
+      ctx.lineTo(rx + 24, cartY + DECISION_HALF);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    // Safe lane indicator (dim arrow)
+    const safex = railX(junc.safeLane);
+    ctx.strokeStyle = 'rgba(100,255,120,0.3)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(safex, sy - 30);
+    ctx.lineTo(safex, sy - 10);
+    ctx.lineTo(safex - 5, sy - 18);
+    ctx.moveTo(safex, sy - 10);
+    ctx.lineTo(safex + 5, sy - 18);
+    ctx.stroke();
+
+    ctx.restore();
+  }
+}
+
+function drawParticles() {
+  for (let p of particles) {
+    const a = Math.max(0, p.life);
+    ctx.save();
+    ctx.globalAlpha = a;
+    if (p.type === 'spark') {
+      ctx.shadowColor = `hsl(${p.hue},100%,70%)`;
+      ctx.shadowBlur = 6;
+      ctx.fillStyle = `hsl(${p.hue},100%,75%)`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * a, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.type === 'glitter') {
+      ctx.fillStyle = `hsl(${p.hue},100%,70%)`;
+      ctx.shadowColor = `hsl(${p.hue},100%,70%)`;
+      ctx.shadowBlur = 8;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * a, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.type === 'steam') {
+      ctx.fillStyle = `rgba(200,200,220,${p.alpha * a})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (p.type === 'ring') {
+      ctx.strokeStyle = `hsl(${p.hue},90%,70%)`;
+      ctx.lineWidth = 2.5 * a;
+      ctx.shadowColor = `hsl(${p.hue},90%,70%)`;
+      ctx.shadowBlur = 10;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawCart() {
+  const cx = railX(cartLane);
+  const cy = cartY;
+  const bob = Math.sin(cartBobT * 8) * 1.5;
+
+  ctx.save();
+  ctx.translate(cx, cy + bob);
+  ctx.shadowColor = '#ffb830';
+  ctx.shadowBlur = 18;
+
+  // Body
+  ctx.fillStyle = '#2a2030';
+  ctx.strokeStyle = '#ffb830';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(-16, -22, 32, 30, 5);
+  ctx.fill(); ctx.stroke();
+
+  // Chimney
+  ctx.fillStyle = '#3a3045';
+  ctx.strokeStyle = '#888';
+  ctx.lineWidth = 1.5;
+  ctx.fillRect(-4, -34, 8, 14);
+  ctx.strokeRect(-4, -34, 8, 14);
+
+  // Headlamp cone
+  ctx.save();
+  const grad = ctx.createLinearGradient(0, -40, 0, -90);
+  grad.addColorStop(0, 'rgba(255,220,100,0.35)');
+  grad.addColorStop(1, 'rgba(255,220,100,0)');
+  ctx.fillStyle = grad;
+  ctx.beginPath();
+  ctx.moveTo(-10, -36);
+  ctx.lineTo(10, -36);
+  ctx.lineTo(22, -90);
+  ctx.lineTo(-22, -90);
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+
+  // Headlamp
+  ctx.fillStyle = '#ffe066';
+  ctx.shadowColor = '#ffe066';
+  ctx.shadowBlur = 12;
+  ctx.beginPath();
+  ctx.arc(0, -36, 5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Wheels
+  ctx.shadowBlur = 0;
+  const wheelY = 10;
+  [-10, 10].forEach(wx => {
+    ctx.fillStyle = '#555';
+    ctx.strokeStyle = '#888';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(wx, wheelY, 6, 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+    // Wheel spoke
+    ctx.strokeStyle = '#aaa';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(wx - 4, wheelY);
+    ctx.lineTo(wx + 4, wheelY);
+    ctx.stroke();
+  });
+
+  ctx.restore();
+}
+
+// ─── Game Over ────────────────────────────────────────────────────────────────
+function triggerGameOver() {
+  state = STATE.GAMEOVER;
+  const finalScore = Math.floor(score);
+  if (finalScore > bestScore) {
+    bestScore = finalScore;
+    localStorage.setItem('ss_best', bestScore);
+  }
+
+  document.getElementById('go-score').textContent = finalScore;
+  document.getElementById('go-best').textContent = bestScore;
+  document.getElementById('go-streak').textContent = bestStreak;
+  document.getElementById('screen-gameover').classList.remove('hidden');
+  document.getElementById('polarity-badge').style.display = 'none';
+  document.getElementById('hud-streak').textContent = '';
+}
+
+// ─── Share / Challenge ────────────────────────────────────────────────────────
+function buildShareURL() {
+  const url = new URL(location.href.split('?')[0]);
+  url.searchParams.set('seed', sessionSeed);
+  url.searchParams.set('goal', Math.floor(score));
+  return url.toString();
+}
+
+document.getElementById('btn-share').addEventListener('click', (e) => {
+  e.stopPropagation();
+  const url = buildShareURL();
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(url).then(() => {
+      const btn = document.getElementById('btn-share');
+      btn.textContent = '✓ Copied!';
+      setTimeout(() => btn.textContent = 'Copy Link', 2000);
+    }).catch(() => prompt('Copy this challenge link:', url));
+  } else {
+    prompt('Copy this challenge link:', url);
+  }
+});
+
+// ─── Mute ─────────────────────────────────────────────────────────────────────
+function updateMuteBtn() {
+  document.getElementById('mute-btn').textContent = muted ? '🔇' : '🔊';
+}
+updateMuteBtn();
+document.getElementById('mute-btn').addEventListener('click', (e) => {
+  e.stopPropagation();
+  muted = !muted;
+  localStorage.setItem('ss_mute', muted ? '1' : '0');
+  updateMuteBtn();
+});
+
+// ─── Input ────────────────────────────────────────────────────────────────────
+function handleInput(e) {
+  if (e.target.closest('button')) return;
+
+  if (state === STATE.START) {
+    startGame();
+    return;
+  }
+  if (state === STATE.GAMEOVER) {
+    restartGame();
+    return;
+  }
+  if (state === STATE.PLAYING) {
+    inputThisFrame = true;
+    // Ensure audio context started on first tap
+    try { if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); } catch(e) {}
+  }
+}
+
+canvas.addEventListener('pointerdown', handleInput);
+document.getElementById('ui').addEventListener('pointerdown', handleInput);
+document.addEventListener('keydown', (e) => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    handleInput({ target: document.body });
+  }
+});
+
+document.getElementById('btn-retry').addEventListener('click', (e) => {
+  e.stopPropagation();
+  restartGame();
+});
+
+// ─── Start / Restart ──────────────────────────────────────────────────────────
+function startGame() {
+  sessionSeed = challengeSeed || (Math.random() * 0xffffffff | 0);
+  initGame();
+  state = STATE.PLAYING;
+  document.getElementById('screen-start').classList.add('hidden');
+  document.getElementById('screen-gameover').classList.add('hidden');
+  document.getElementById('polarity-badge').style.display = 'none';
+  applyPolarity();
+  // Show ready beat
+  setTimeout(() => { /* optional ready/go */ }, 0);
+}
+
+function restartGame() {
+  sessionSeed = challengeSeed || (Math.random() * 0xffffffff | 0);
+  initGame();
+  state = STATE.PLAYING;
+  document.getElementById('screen-gameover').classList.add('hidden');
+  document.getElementById('polarity-badge').style.display = 'none';
+  applyPolarity();
+}
+
+// ─── Challenge banner ─────────────────────────────────────────────────────────
+if (challengeSeed && challengeGoal) {
+  document.getElementById('challenge-goal').textContent = challengeGoal;
+  document.getElementById('challenge-banner').classList.remove('hidden');
+}
+
+// ─── Init UI ──────────────────────────────────────────────────────────────────
+document.getElementById('start-best').textContent = bestScore;
+document.getElementById('hud-best').textContent = bestScore;
+
+// ─── Main Loop ────────────────────────────────────────────────────────────────
+function loop(ts) {
+  const dt = lastTime ? Math.min((ts - lastTime) / 1000, 0.05) : 0;
+  lastTime = ts;
+  update(dt);
+  draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+})();
+</script>
+</body>
+</html>
